@@ -30,10 +30,21 @@ interface Particle {
   shape: 'circle' | 'square' | 'triangle';
 }
 
+interface Ripple {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
 export function Patatap() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const particlesRef = useRef<Particle[]>([]);
+  const ripplesRef = useRef<Ripple[]>([]);
   const animationRef = useRef<number>();
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
 
@@ -94,6 +105,22 @@ export function Patatap() {
         return p.life > 0;
       });
 
+      ripplesRef.current = ripplesRef.current.filter((r) => {
+        r.life -= 1;
+        const progress = 1 - r.life / r.maxLife;
+        const alpha = (1 - progress) * 0.5;
+        const radius = r.maxRadius * progress;
+
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        return r.life > 0;
+      });
+
       animationRef.current = requestAnimationFrame(animate);
     };
 
@@ -149,6 +176,18 @@ export function Patatap() {
     }
   };
 
+  const createRipple = (x: number, y: number, color: string) => {
+    ripplesRef.current.push({
+      x,
+      y,
+      radius: 0,
+      maxRadius: 100,
+      color,
+      life: 30,
+      maxLife: 30,
+    });
+  };
+
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.repeat) return;
 
@@ -192,8 +231,55 @@ export function Patatap() {
     const color = COLORS[index % COLORS.length];
     const frequency = NOTES[index];
 
+    const dpr = window.devicePixelRatio || 1;
+    const canvasX = x * dpr;
+    const canvasY = y * dpr;
+
     playSound(frequency, ['sine', 'square', 'triangle'][index % 3]);
-    createParticles(x * (window.devicePixelRatio || 1), y * (window.devicePixelRatio || 1), color);
+    
+    createParticles(canvasX, canvasY, color);
+    createRipple(canvasX, canvasY, color);
+    
+    createBurst(canvasX, canvasY, color);
+    createSparkles(canvasX, canvasY, color);
+  };
+
+  const createBurst = (x: number, y: number, color: string) => {
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 / count) * i;
+      const speed = 8 + Math.random() * 4;
+      particlesRef.current.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 6 + Math.random() * 4,
+        color,
+        life: 30,
+        maxLife: 30,
+        shape: 'triangle',
+      });
+    }
+  };
+
+  const createSparkles = (x: number, y: number, color: string) => {
+    const count = 20;
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 1 + Math.random() * 3;
+      particlesRef.current.push({
+        x: x + (Math.random() - 0.5) * 40,
+        y: y + (Math.random() - 0.5) * 40,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2,
+        radius: 1.5 + Math.random() * 2,
+        color: '#FFFFFF',
+        life: 20 + Math.random() * 20,
+        maxLife: 20 + Math.random() * 20,
+        shape: 'circle',
+      });
+    }
   };
 
   return (
